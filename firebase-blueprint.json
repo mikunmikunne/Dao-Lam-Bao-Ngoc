@@ -1,0 +1,468 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Customer account profile stored privately per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Authenticated Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Customer display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Customer email address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "description": "Customer contact phone number.",
+          "maxLength": 30
+        },
+        "address": {
+          "type": "string",
+          "description": "Customer default home address.",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Pet": {
+      "title": "Pet",
+      "description": "A customer's pet profile stored under their private user subcollection.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Pet name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "species": {
+          "type": "string",
+          "enum": ["cat", "dog"],
+          "description": "Pet species."
+        },
+        "breed": {
+          "type": "string",
+          "description": "Pet breed label.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "ageYears": {
+          "type": "number",
+          "description": "Age in years."
+        },
+        "ageLabel": {
+          "type": "string",
+          "description": "Formatted Vietnamese age label.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "ageGroup": {
+          "type": "string",
+          "enum": ["young", "adult", "senior"],
+          "description": "Age group for clinical triage."
+        },
+        "weightKg": {
+          "type": "number",
+          "description": "Weight in kilograms."
+        },
+        "heightCm": {
+          "type": "number",
+          "description": "Height in centimeters."
+        },
+        "avatarVariant": {
+          "type": "string",
+          "enum": ["calico", "gray_cat", "golden_dog", "default_pet"],
+          "description": "Avatar illustration variant."
+        },
+        "medicalNotes": {
+          "type": "string",
+          "description": "Medical notes and allergies.",
+          "maxLength": 500
+        },
+        "adoptedDate": {
+          "type": "string",
+          "description": "Adoption date YYYY-MM-DD.",
+          "maxLength": 20
+        },
+        "birthdayDate": {
+          "type": "string",
+          "description": "Birthday MM-DD.",
+          "maxLength": 10
+        },
+        "birthDate": {
+          "type": "string",
+          "description": "Full birth date YYYY-MM-DD.",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "species",
+        "breed",
+        "ageYears",
+        "ageLabel",
+        "ageGroup",
+        "weightKg",
+        "avatarVariant",
+        "medicalNotes",
+        "adoptedDate",
+        "birthdayDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HealthLog": {
+      "title": "HealthLog",
+      "description": "One-tap daily health observation log entry for a specific pet.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "petId": {
+          "type": "string",
+          "description": "Parent pet document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "Formatted observation timestamp string.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "tag": {
+          "type": "string",
+          "enum": ["eating_well", "loss_of_appetite", "vomiting", "diarrhea", "limping_lethargic"],
+          "description": "Symptom tag identifier."
+        },
+        "tagLabel": {
+          "type": "string",
+          "description": "Vietnamese symptom tag label.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "note": {
+          "type": "string",
+          "description": "Detailed observation note.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["good", "warning", "urgent"],
+          "description": "Triage severity."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["ownerId", "petId", "date", "tag", "tagLabel", "note", "severity", "createdAt"]
+    },
+    "PetReminder": {
+      "title": "PetReminder",
+      "description": "Vaccination, deworming, or checkup reminder for a pet.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "petId": {
+          "type": "string",
+          "description": "Parent pet document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Reminder title.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "category": {
+          "type": "string",
+          "enum": ["vaccine", "deworm", "checkup"],
+          "description": "Reminder category."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Due date YYYY-MM-DD.",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "enum": ["upcoming_soon", "on_schedule", "completed"],
+          "description": "Completion status."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note.",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "petId", "title", "category", "dueDate", "status", "createdAt", "updatedAt"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Home veterinary or pet-sitting appointment booked by a customer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bookingCode": {
+          "type": "string",
+          "description": "Human-readable booking code (e.g. PHC-1234).",
+          "minLength": 3,
+          "maxLength": 24
+        },
+        "providerId": {
+          "type": "string",
+          "description": "Selected specialist ID.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "providerName": {
+          "type": "string",
+          "description": "Selected specialist name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "providerRole": {
+          "type": "string",
+          "enum": ["vet", "sitter"],
+          "description": "Specialist role."
+        },
+        "serviceType": {
+          "type": "string",
+          "description": "Booked service type.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "isEmergency": {
+          "type": "boolean",
+          "description": "24/7 emergency flag."
+        },
+        "petId": {
+          "type": "string",
+          "description": "Pet ID or custom.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "petName": {
+          "type": "string",
+          "description": "Pet name.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "petSummary": {
+          "type": "string",
+          "description": "Pet breed, age, and weight summary.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "date": {
+          "type": "string",
+          "description": "Appointment date YYYY-MM-DD.",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "timeSlot": {
+          "type": "string",
+          "description": "Time slot HH:mm.",
+          "minLength": 3,
+          "maxLength": 20
+        },
+        "address": {
+          "type": "string",
+          "description": "Customer home address.",
+          "minLength": 3,
+          "maxLength": 240
+        },
+        "phone": {
+          "type": "string",
+          "description": "Customer phone number.",
+          "minLength": 6,
+          "maxLength": 30
+        },
+        "symptomNote": {
+          "type": "string",
+          "description": "Symptom or care instructions.",
+          "maxLength": 500
+        },
+        "priceVnd": {
+          "type": "number",
+          "description": "Listed service price in VND."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Bác sĩ đang chuẩn bị di chuyển", "Đã xác nhận", "Đã hoàn thành", "Đã hủy"],
+          "description": "Booking status."
+        },
+        "etaText": {
+          "type": "string",
+          "description": "Estimated arrival text.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAtLabel": {
+          "type": "string",
+          "description": "Display creation time HH:mm.",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "bookingCode",
+        "providerId",
+        "providerName",
+        "providerRole",
+        "serviceType",
+        "isEmergency",
+        "petId",
+        "petName",
+        "petSummary",
+        "date",
+        "timeSlot",
+        "address",
+        "phone",
+        "symptomNote",
+        "priceVnd",
+        "status",
+        "etaText",
+        "createdAtLabel",
+        "createdAt"
+      ]
+    },
+    "AiChatQuota": {
+      "title": "AiChatQuota",
+      "description": "Tracks Mèo Hồng AI question timestamps within a rolling 6-hour window (< 20 questions).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "questionTimestamps": {
+          "type": "array",
+          "description": "Epoch millisecond timestamps of questions asked within the rolling 6-hour window (max 19)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "questionTimestamps", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile document keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/pets/{petId}": {
+      "schema": { "$ref": "#/entities/Pet" },
+      "description": "Pet profiles belonging to the authenticated customer."
+    },
+    "/users/{userId}/pets/{petId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/HealthLog" },
+      "description": "Health observation logs for a pet."
+    },
+    "/users/{userId}/pets/{petId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/PetReminder" },
+      "description": "Vaccination and care reminders for a pet."
+    },
+    "/users/{userId}/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Home vet and sitter appointments booked by the customer."
+    },
+    "/users/{userId}/aiQuota/{quotaId}": {
+      "schema": { "$ref": "#/entities/AiChatQuota" },
+      "description": "Rolling 6-hour Mèo Hồng AI question quota per customer."
+    }
+  }
+}

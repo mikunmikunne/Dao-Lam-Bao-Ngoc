@@ -1,0 +1,292 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'phone', 'address', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && (!('address' in data) || (data.address is string && data.address.size() <= 240))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPet(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'species', 'breed', 'ageYears', 'ageLabel',
+          'ageGroup', 'weightKg', 'avatarVariant', 'medicalNotes',
+          'adoptedDate', 'birthdayDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'species', 'breed', 'ageYears', 'ageLabel',
+          'ageGroup', 'weightKg', 'heightCm', 'avatarVariant', 'medicalNotes',
+          'adoptedDate', 'birthdayDate', 'birthDate', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.species in ['cat', 'dog']
+        && data.breed is string && data.breed.size() >= 1 && data.breed.size() <= 80
+        && (data.ageYears is int || data.ageYears is float) && data.ageYears >= 0 && data.ageYears <= 40
+        && data.ageLabel is string && data.ageLabel.size() >= 1 && data.ageLabel.size() <= 40
+        && data.ageGroup in ['young', 'adult', 'senior']
+        && (data.weightKg is int || data.weightKg is float) && data.weightKg > 0 && data.weightKg <= 120
+        && (!('heightCm' in data) || ((data.heightCm is int || data.heightCm is float) && data.heightCm >= 5 && data.heightCm <= 150))
+        && data.avatarVariant in ['calico', 'gray_cat', 'golden_dog', 'default_pet']
+        && data.medicalNotes is string && data.medicalNotes.size() <= 500
+        && data.adoptedDate is string && data.adoptedDate.size() <= 20
+        && data.birthdayDate is string && data.birthdayDate.size() <= 10
+        && (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 10))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHealthLog(data, userId, petId) {
+      return data.keys().hasAll(['ownerId', 'petId', 'date', 'tag', 'tagLabel', 'note', 'severity', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'petId', 'date', 'tag', 'tagLabel', 'note', 'severity', 'createdAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.petId)
+        && data.petId == petId
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 40
+        && data.tag in ['eating_well', 'loss_of_appetite', 'vomiting', 'diarrhea', 'limping_lethargic']
+        && data.tagLabel is string && data.tagLabel.size() >= 1 && data.tagLabel.size() <= 60
+        && data.note is string && data.note.size() >= 1 && data.note.size() <= 500
+        && data.severity in ['good', 'warning', 'urgent']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPetReminder(data, userId, petId) {
+      return data.keys().hasAll(['ownerId', 'petId', 'title', 'category', 'dueDate', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'petId', 'title', 'category', 'dueDate', 'status', 'note', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.petId)
+        && data.petId == petId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.category in ['vaccine', 'deworm', 'checkup']
+        && data.dueDate is string && data.dueDate.size() >= 4 && data.dueDate.size() <= 20
+        && data.status in ['upcoming_soon', 'on_schedule', 'completed']
+        && (!('note' in data) || (data.note is string && data.note.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'bookingCode', 'providerId', 'providerName', 'providerRole',
+          'serviceType', 'isEmergency', 'petId', 'petName', 'petSummary',
+          'date', 'timeSlot', 'address', 'phone', 'symptomNote', 'priceVnd',
+          'status', 'etaText', 'createdAtLabel', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'bookingCode', 'providerId', 'providerName', 'providerRole',
+          'serviceType', 'isEmergency', 'petId', 'petName', 'petSummary',
+          'date', 'timeSlot', 'address', 'phone', 'symptomNote', 'priceVnd',
+          'status', 'etaText', 'createdAtLabel', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.bookingCode is string && data.bookingCode.size() >= 3 && data.bookingCode.size() <= 24
+        && data.providerId is string && data.providerId.size() >= 1 && data.providerId.size() <= 64
+        && data.providerName is string && data.providerName.size() >= 1 && data.providerName.size() <= 100
+        && data.providerRole in ['vet', 'sitter']
+        && data.serviceType is string && data.serviceType.size() >= 1 && data.serviceType.size() <= 120
+        && data.isEmergency is bool
+        && data.petId is string && data.petId.size() >= 1 && data.petId.size() <= 128
+        && data.petName is string && data.petName.size() >= 1 && data.petName.size() <= 60
+        && data.petSummary is string && data.petSummary.size() >= 1 && data.petSummary.size() <= 120
+        && data.date is string && data.date.size() >= 4 && data.date.size() <= 20
+        && data.timeSlot is string && data.timeSlot.size() >= 3 && data.timeSlot.size() <= 20
+        && data.address is string && data.address.size() >= 3 && data.address.size() <= 240
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30
+        && data.symptomNote is string && data.symptomNote.size() <= 500
+        && (data.priceVnd is int || data.priceVnd is float) && data.priceVnd >= 0 && data.priceVnd <= 50000000
+        && data.status in ['Bác sĩ đang chuẩn bị di chuyển', 'Đã xác nhận', 'Đã hoàn thành', 'Đã hủy']
+        && data.etaText is string && data.etaText.size() >= 1 && data.etaText.size() <= 80
+        && data.createdAtLabel is string && data.createdAtLabel.size() >= 1 && data.createdAtLabel.size() <= 30
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAiChatQuota(data, userId) {
+      return data.keys().hasAll(['ownerId', 'questionTimestamps', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'questionTimestamps', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.questionTimestamps is list
+        && data.questionTimestamps.size() <= 19
+        && (data.questionTimestamps.size() == 0 || (data.questionTimestamps[0] is int && data.questionTimestamps[0] >= 1700000000000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'phone', 'address', 'updatedAt']);
+      allow delete: if false;
+
+      match /pets/{petId} {
+        allow get: if isValidId(userId) && isValidId(petId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(petId)
+          && isOwner(userId)
+          && isValidPet(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(petId)
+          && isOwner(userId)
+          && isValidPet(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'species', 'breed', 'ageYears', 'ageLabel', 'ageGroup',
+            'weightKg', 'heightCm', 'avatarVariant', 'medicalNotes',
+            'adoptedDate', 'birthdayDate', 'birthDate', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(petId) && isOwner(userId);
+
+        match /logs/{logId} {
+          allow get: if isValidId(userId) && isValidId(petId) && isValidId(logId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(petId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isValidId(userId)
+            && isValidId(petId)
+            && isValidId(logId)
+            && isOwner(userId)
+            && isValidHealthLog(incoming(), userId, petId)
+            && incoming().createdAt == request.time
+            && exists(/databases/$(database)/documents/users/$(userId)/pets/$(petId));
+          allow update: if false;
+          allow delete: if isValidId(userId) && isValidId(petId) && isValidId(logId) && isOwner(userId);
+        }
+
+        match /reminders/{reminderId} {
+          allow get: if isValidId(userId) && isValidId(petId) && isValidId(reminderId) && isOwner(userId);
+          allow list: if isValidId(userId) && isValidId(petId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+          allow create: if isValidId(userId)
+            && isValidId(petId)
+            && isValidId(reminderId)
+            && isOwner(userId)
+            && isValidPetReminder(incoming(), userId, petId)
+            && incoming().createdAt == request.time
+            && incoming().updatedAt == request.time
+            && existsAfter(/databases/$(database)/documents/users/$(userId)/pets/$(petId));
+          allow update: if isValidId(userId)
+            && isValidId(petId)
+            && isValidId(reminderId)
+            && isOwner(userId)
+            && isValidPetReminder(incoming(), userId, petId)
+            && incoming().ownerId == existing().ownerId
+            && incoming().petId == existing().petId
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'dueDate', 'status', 'note', 'updatedAt'])
+            );
+          allow delete: if isValidId(userId) && isValidId(petId) && isValidId(reminderId) && isOwner(userId);
+        }
+      }
+
+      match /bookings/{bookingId} {
+        allow get: if isValidId(userId) && isValidId(bookingId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(bookingId)
+          && isOwner(userId)
+          && isValidBooking(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(bookingId)
+          && isOwner(userId)
+          && existing().status in ['Bác sĩ đang chuẩn bị di chuyển', 'Đã xác nhận']
+          && isValidBooking(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().status == 'Đã hủy'
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+        allow delete: if false;
+      }
+
+      match /aiQuota/{quotaId} {
+        allow get: if isValidId(userId) && isValidId(quotaId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && isValidId(quotaId)
+          && quotaId == 'meo_hong'
+          && isOwner(userId)
+          && isValidAiChatQuota(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(quotaId)
+          && quotaId == 'meo_hong'
+          && isOwner(userId)
+          && isValidAiChatQuota(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['questionTimestamps', 'updatedAt']);
+        allow delete: if false;
+      }
+    }
+  }
+}

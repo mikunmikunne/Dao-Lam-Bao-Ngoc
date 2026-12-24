@@ -1,0 +1,8 @@
+{
+  "name": " Pet Health Care",
+  "description": "Nền tảng chăm sóc sức khỏe thú cưng toàn diện: đặt bác sĩ thú y tại nhà 24/7, hồ sơ sức khỏe đa thú cưng, trợ lý Mèo Vàng Béo AI và thử phụ kiện 3D 360°.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
