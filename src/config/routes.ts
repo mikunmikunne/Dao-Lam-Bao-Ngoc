@@ -95,6 +95,11 @@ function normalizePathname(rawPathname: string): string {
   return clean.replace(/\/+$/, '').toLowerCase() || '/';
 }
 
+export function isKnownRoutePathname(pathname: string): boolean {
+  const normalized = normalizePathname(pathname);
+  return PATH_TO_MODULE.has(normalized);
+}
+
 export function getModuleFromPathname(pathname: string): AppModule {
   const normalized = normalizePathname(pathname);
   return PATH_TO_MODULE.get(normalized) ?? 'home';

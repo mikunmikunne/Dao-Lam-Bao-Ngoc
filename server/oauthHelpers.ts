@@ -13,11 +13,14 @@ interface PendingStateEntry {
   expiresAt: number;
 }
 
+const EXTRA_ALLOWED_ORIGINS = (process.env.ALLOWED_APP_ORIGINS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+
 const KNOWN_APP_ORIGINS = new Set<string>([
   'https://pethealthcare.ai.studio',
-  'https://pethealthcare-1031111146583.asia-south1.run.app',
-  'https://ais-dev-hwl57jnzyn4ztmjltjvkem-879296913713.asia-northeast1.run.app',
-  'https://ais-pre-hwl57jnzyn4ztmjltjvkem-879296913713.asia-northeast1.run.app',
+  ...EXTRA_ALLOWED_ORIGINS,
 ]);
 
 const globalStore = globalThis as typeof globalThis & {
