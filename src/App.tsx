@@ -450,9 +450,13 @@ export default function App() {
     window.addEventListener('scroll', onFirstInteraction, { once: true, passive: true });
 
     const scheduleFallbacks = () => {
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(runSession, { timeout: 1500 });
+      } else {
+        sessionTimer = window.setTimeout(runSession, 800);
+      }
       secondaryTimer = window.setTimeout(runSecondary, 3500);
     };
-    runSession();
     if (document.readyState === 'complete') {
       scheduleFallbacks();
     } else {
