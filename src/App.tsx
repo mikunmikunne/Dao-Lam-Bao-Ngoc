@@ -1,9 +1,7 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Info,
-} from 'lucide-react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazyWithRetry } from './utils/lazyWithRetry';
+import { ModuleFallback } from './components/ModuleFallback';
+import { ToastContainer } from './components/ToastContainer';
 import {
   AccessoryId,
   AiQuotaState,
@@ -33,34 +31,9 @@ import { HomePage } from './pages/HomePage';
 import {
   ROUTE_MAP,
   getModuleFromPathname,
+  isKnownRoutePathname,
   syncDocumentRouteMetadata,
 } from './config/routes';
-
-function isChunkLoadError(err: unknown): boolean {
-  const msg = err instanceof Error ? err.message : String(err || '');
-  return (
-    /Failed to fetch dynamically imported module/i.test(msg) ||
-    /Importing a module script failed/i.test(msg) ||
-    /Loading chunk .* failed/i.test(msg) ||
-    /ChunkLoadError/i.test(msg)
-  );
-}
-
-function lazyWithRetry<T extends React.ComponentType<any>>(
-  factory: () => Promise<{ default: T }>,
-) {
-  return lazy(async () => {
-    try {
-      return await factory();
-    } catch (firstErr) {
-      if (!isChunkLoadError(firstErr)) {
-        throw firstErr;
-      }
-      await new Promise((r) => window.setTimeout(r, 400));
-      return await factory();
-    }
-  });
-}
 
 const BookingPage = lazyWithRetry(() =>
   import('./pages/BookingPage').then((m) => ({ default: m.BookingPage })),
@@ -84,19 +57,6 @@ const AuthAndPetModal = lazyWithRetry(() =>
   import('./components/AuthAndPetModal').then((m) => ({ default: m.AuthAndPetModal })),
 );
 
-const ModuleFallback = () => (
-  <div
-    id="route-loading-fallback"
-    role="status"
-    aria-live="polite"
-    className="max-w-7xl mx-auto px-4 sm:px-6 py-16 flex items-center justify-center"
-  >
-    <div className="px-5 py-3 rounded-md border border-[#CFECE6] bg-[#F6FCFA] text-sm font-semibold text-[#0F766E]">
-      Đang tải nội dung...
-    </div>
-  </div>
-);
-
 function readStorage<T>(key: string, fallback: T): T {
   try {
     const raw = window.localStorage.getItem(key);
@@ -107,23 +67,32 @@ function readStorage<T>(key: string, fallback: T): T {
   }
 }
 
+import {
+  AI_QUOTA_MAX_QUESTIONS,
+  AI_QUOTA_WINDOW_HOURS,
+  MAX_DAILY_MILESTONES,
+  MAX_DAILY_VND,
+  STROKES_PER_MILESTONE,
+  VND_PER_MILESTONE,
+} from './config/sharedConstants';
+
 const DEFAULT_PET_REWARD_STATE: PetRewardState = {
   date: '',
   strokesToday: 0,
   claimsToday: 0,
-  maxDailyMilestones: 5,
-  strokesPerMilestone: 100,
-  vndPerMilestone: 300,
-  maxDailyVnd: 1500,
+  maxDailyMilestones: MAX_DAILY_MILESTONES,
+  strokesPerMilestone: STROKES_PER_MILESTONE,
+  vndPerMilestone: VND_PER_MILESTONE,
+  maxDailyVnd: MAX_DAILY_VND,
   balanceVnd: 0,
   totalStrokesAllTime: 0,
 };
 
 const DEFAULT_AI_QUOTA_STATE: AiQuotaState = {
-  maxQuestions: 19,
-  windowHours: 6,
+  maxQuestions: AI_QUOTA_MAX_QUESTIONS,
+  windowHours: AI_QUOTA_WINDOW_HOURS,
   usedCount: 0,
-  remainingQuestions: 19,
+  remainingQuestions: AI_QUOTA_MAX_QUESTIONS,
   resetAtMs: null,
   timestamps: [],
 };
@@ -141,6 +110,9 @@ interface AuthPayloadResponse {
 export default function App() {
   const [activeModule, setActiveModule] = useState<AppModule>(() =>
     typeof window !== 'undefined' ? getModuleFromPathname(window.location.pathname) : 'home',
+  );
+  const [isNotFoundRoute, setIsNotFoundRoute] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? !isKnownRoutePathname(window.location.pathname) : false,
   );
 
   // Cookie-session Auth & Account state
@@ -175,18 +147,12 @@ export default function App() {
   const [showAuthPetModal, setShowAuthPetModal] = useState<boolean>(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const [rewardToken, setRewardToken] = useState<string>(() =>
-    readStorage<string>('phc_pet_reward_token_v1', ''),
-  );
   const [rewardState, setRewardState] = useState<PetRewardState>(DEFAULT_PET_REWARD_STATE);
-  const rewardTokenRef = useRef<string>(rewardToken);
+  const rewardTokenRef = useRef<string>(readStorage<string>('phc_pet_reward_token_v1', ''));
   const strokeSyncQueueRef = useRef<Promise<unknown>>(Promise.resolve());
 
-  const [aiQuotaToken, setAiQuotaToken] = useState<string>(() =>
-    readStorage<string>('phc_meo_quota_token_v1', ''),
-  );
   const [aiQuotaState, setAiQuotaState] = useState<AiQuotaState>(DEFAULT_AI_QUOTA_STATE);
-  const aiQuotaTokenRef = useRef<string>(aiQuotaToken);
+  const aiQuotaTokenRef = useRef<string>(readStorage<string>('phc_meo_quota_token_v1', ''));
 
   const showToast = (message: string, tone: ToastItem['tone'] = 'success') => {
     const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -219,14 +185,11 @@ export default function App() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { orders?: ShopOrderRecord[] } | null) => {
         if (cancelled || !Array.isArray(data?.orders)) return;
-        setShopOrders((prev) => {
-          const merged = new Map<string, ShopOrderRecord>();
-          prev.forEach((o) => merged.set(o.orderCode, o));
-          data.orders!.forEach((o) => merged.set(o.orderCode, o));
-          return Array.from(merged.values()).sort(
+        setShopOrders(() =>
+          [...data.orders!].sort(
             (a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0),
-          );
-        });
+          ),
+        );
       })
       .catch(() => {
         // Non-blocking order sync
@@ -238,7 +201,6 @@ export default function App() {
 
   const handleUpdateReward = (nextState: PetRewardState, nextToken: string) => {
     rewardTokenRef.current = nextToken;
-    setRewardToken(nextToken);
     setRewardState(nextState);
     try {
       window.localStorage.setItem('phc_pet_reward_token_v1', JSON.stringify(nextToken));
@@ -280,7 +242,6 @@ export default function App() {
     skipAccountSync = false,
   ) => {
     aiQuotaTokenRef.current = nextToken;
-    setAiQuotaToken(nextToken);
     setAiQuotaState(nextQuota);
     try {
       window.localStorage.setItem('phc_meo_quota_token_v1', JSON.stringify(nextToken));
@@ -294,6 +255,10 @@ export default function App() {
 
   const syncLegacyFirebaseIfMatched = async (acc: CustomerAccount) => {
     try {
+      if (window.localStorage.getItem('phc_legacy_firebase_checked_v1') === '1') {
+        return;
+      }
+      window.localStorage.setItem('phc_legacy_firebase_checked_v1', '1');
       const { clearLegacyFirebaseSyncCache, harvestLegacyFirebaseGoogleData } =
         await import('./firebase');
       const legacy = await harvestLegacyFirebaseGoogleData();
@@ -485,9 +450,9 @@ export default function App() {
     window.addEventListener('scroll', onFirstInteraction, { once: true, passive: true });
 
     const scheduleFallbacks = () => {
-      sessionTimer = window.setTimeout(runSession, 4200);
-      secondaryTimer = window.setTimeout(runSecondary, 5200);
+      secondaryTimer = window.setTimeout(runSecondary, 3500);
     };
+    runSession();
     if (document.readyState === 'complete') {
       scheduleFallbacks();
     } else {
@@ -552,8 +517,10 @@ export default function App() {
 
   useEffect(() => {
     const onPopState = () => {
+      const unknown = !isKnownRoutePathname(window.location.pathname);
+      setIsNotFoundRoute(unknown);
       const nextModule = getModuleFromPathname(window.location.pathname);
-      if (nextModule === 'petcat') {
+      if (!unknown && nextModule === 'petcat') {
         loadPetRewardStatus();
       }
       setActiveModule(nextModule);
@@ -564,6 +531,7 @@ export default function App() {
   }, []);
 
   const handleNavigate = (module: AppModule) => {
+    setIsNotFoundRoute(false);
     if (module === 'petcat') {
       loadPetRewardStatus();
     }
@@ -742,6 +710,12 @@ export default function App() {
     setCustomer(null);
     setUserPets([]);
     setUserBookings([]);
+    setShopOrders([]);
+    try {
+      window.localStorage.removeItem('phc_shop_orders_v1');
+    } catch {
+      // Ignore storage errors
+    }
     setActivePetId(EXAMPLE_PET.id);
     setShowAuthPetModal(false);
     showToast('Đã đăng xuất tài khoản.', 'info');
