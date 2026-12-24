@@ -1438,7 +1438,7 @@ export default function App() {
             pendingPrompt={pendingChatPrompt}
             onConsumePendingPrompt={() => setPendingChatPrompt(null)}
             aiQuota={aiQuotaState}
-            aiQuotaToken={aiQuotaToken}
+            aiQuotaToken={aiQuotaTokenRef.current}
             onUpdateAiQuota={(nextQuota, nextToken) =>
               handleUpdateAiQuota(nextQuota, nextToken)
             }
