@@ -1452,37 +1452,7 @@ export default function App() {
       )}
 
       {/* Toast Notifications */}
-      {toasts.length > 0 && (
-        <div
-          id="toast-region"
-          role="region"
-          aria-label="Thông báo hệ thống"
-          aria-live="polite"
-          className="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"
-        >
-          {toasts.map((toast) => (
-            <div
-              key={toast.id}
-              className={`pointer-events-auto rounded-md border px-4 py-3 shadow-lg flex items-center gap-2.5 text-sm font-medium bg-white ${
-                toast.tone === 'urgent'
-                  ? 'border-[#FFD6D9] text-[#C81E2B]'
-                  : toast.tone === 'info'
-                    ? 'border-[#BFEAE0] text-[#102A28]'
-                    : 'border-[#A7F3D0] text-[#065F46]'
-              }`}
-            >
-              {toast.tone === 'urgent' ? (
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-              ) : toast.tone === 'info' ? (
-                <Info className="w-4 h-4 text-[#0F766E] shrink-0" />
-              ) : (
-                <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
-              )}
-              <span>{toast.message}</span>
-            </div>
-          ))}
-        </div>
-      )}
+      <ToastContainer toasts={toasts} />
     </div>
   );
 }

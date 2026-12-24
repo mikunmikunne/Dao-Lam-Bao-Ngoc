@@ -7,6 +7,20 @@ seoRouter.get('/api/health', (_req: Request, res: Response) => {
   res.status(200).json({ ok: true });
 });
 
+seoRouter.post('/api/client-error', (req: Request, res: Response) => {
+  const body = req.body as Record<string, unknown> | undefined;
+  console.error('[CLIENT_ERROR_LOG]', JSON.stringify({
+    errorId: typeof body?.errorId === 'string' ? body.errorId.slice(0, 40) : 'UNKNOWN',
+    message: typeof body?.message === 'string' ? body.message.slice(0, 500) : '',
+    url: typeof body?.url === 'string' ? body.url.slice(0, 300) : '',
+    stack: typeof body?.stack === 'string' ? body.stack.slice(0, 1500) : '',
+    componentStack:
+      typeof body?.componentStack === 'string' ? body.componentStack.slice(0, 1500) : '',
+    timestamp: new Date().toISOString(),
+  }));
+  res.status(204).end();
+});
+
 seoRouter.get('/robots.txt', (_req: Request, res: Response) => {
   const baseUrl = resolveCanonicalBaseUrl();
   res
