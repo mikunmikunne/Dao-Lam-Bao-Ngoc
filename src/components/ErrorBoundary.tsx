@@ -4,6 +4,8 @@ import { AlertTriangle, RotateCcw } from 'lucide-react';
 interface ErrorBoundaryState {
   hasError: boolean;
   message: string;
+  stack: string;
+  errorId: string;
 }
 
 export class ErrorBoundary extends React.Component<
@@ -12,18 +14,48 @@ export class ErrorBoundary extends React.Component<
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false, message: '', stack: '', errorId: '' };
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    const errorId = `ERR-${Date.now().toString(36).toUpperCase()}`;
     return {
       hasError: true,
       message: error?.message || 'Đã xảy ra lỗi ngoài ý muốn.',
+      stack: error?.stack || '',
+      errorId,
     };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
-    console.error('ErrorBoundary caught error:', error, info?.componentStack);
+    const payload = {
+      errorId: this.state.errorId,
+      message: error?.message || String(error),
+      stack: error?.stack || '',
+      componentStack: info?.componentStack || '',
+      url: typeof window !== 'undefined' ? window.location.href : '',
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+      timestamp: new Date().toISOString(),
+    };
+    console.error('[ErrorBoundary]', JSON.stringify(payload));
+    try {
+      const body = JSON.stringify(payload);
+      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        navigator.sendBeacon(
+          '/api/client-error',
+          new Blob([body], { type: 'application/json' }),
+        );
+      } else if (typeof fetch === 'function') {
+        void fetch('/api/client-error', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body,
+          keepalive: true,
+        });
+      }
+    } catch {
+      // Ignore logging transport errors
+    }
   }
 
   render() {
@@ -40,13 +72,26 @@ export class ErrorBoundary extends React.Component<
             <p className="text-sm text-[#4E6B68] leading-relaxed">
               Không thể tải dữ liệu hồ sơ lúc này. Vui lòng thử tải lại trang hoặc đăng nhập lại.
             </p>
+            {(this.state.message || this.state.errorId) && (
+              <details className="text-left rounded-lg border border-[#FFD6D9] bg-[#FFF8F8] p-3 text-xs text-[#7F1D1D]">
+                <summary className="cursor-pointer font-semibold">
+                  Chi tiết lỗi ({this.state.errorId || 'CLIENT'})
+                </summary>
+                <p className="mt-2 font-mono break-words">{this.state.message}</p>
+                {this.state.stack && (
+                  <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap font-mono text-[11px] opacity-80">
+                    {this.state.stack}
+                  </pre>
+                )}
+              </details>
+            )}
             <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
                 id="error-retry-button"
                 name="retry-render"
                 type="button"
                 aria-label="Thử tải lại nội dung ứng dụng"
-                onClick={() => this.setState({ hasError: false, message: '' })}
+                onClick={() => this.setState({ hasError: false, message: '', stack: '', errorId: '' })}
                 className="px-4 py-2.5 rounded-xl border border-[#CFECE6] bg-white hover:bg-[#F3FCF9] text-[#0F766E] text-sm font-semibold cursor-pointer transition-colors"
               >
                 Thử lại
